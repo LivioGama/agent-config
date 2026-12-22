@@ -14,17 +14,7 @@ export CONFIG_ROOT="$CONFIG_ROOT"
 TEMP_AGENTS="$(mktemp)"
 trap "rm -f '$TEMP_AGENTS'" EXIT
 
-python3 - "$TEMP_AGENTS" <<'PY'
-import glob, os, sys
-config_root = os.environ["CONFIG_ROOT"]
-output_file = sys.argv[1]
-parts = ["# Agent Conventions\n\n_Single source of truth. Edit `~/.agent-config/rules/*.md`, then run `build-agent-config`._\n"]
-for f in sorted(glob.glob(os.path.join(config_root, "rules", "*.md"))):
-  t = open(f).read()
-  if t.startswith("---"): t = t.split("---", 2)[2].lstrip()
-  parts.append(t.rstrip())
-open(output_file,"w").write("\n\n".join(parts) + "\n")
-PY
+python3 render-agents-md.py "$CONFIG_ROOT" > "$TEMP_AGENTS"
 
 echo ""
 echo "Comparing source AGENTS.md vs generated from rules..."
@@ -54,7 +44,8 @@ for tool_path in \
   
   if [ -f "$tool_path" ]; then
     tool_name="$(basename "$(dirname "$tool_path")")/$(basename "$tool_path")"
-    if ! diff -q "$CONFIG_ROOT/AGENTS.md" "$tool_path" >/dev/null; then
+    tool="$(basename "$(dirname "$tool_path")")"
+    if ! python3 render-agents-md.py "$CONFIG_ROOT" "${tool#.}" | diff -q - "$tool_path" >/dev/null; then
       echo "❌ $tool_name drift detected"
       DRIFT_FOUND=1
     else

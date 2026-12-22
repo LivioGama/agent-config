@@ -16,7 +16,7 @@ This is a custom rule for my workflow.
 EOF
 
 # Regenerate configs
-./build.sh
+build-agent-config   # Homebrew: agent-config build
 
 # Verify it appears in ~/.agent-config/AGENTS.md
 grep "My Custom Rule" ~/.agent-config/AGENTS.md
@@ -25,15 +25,18 @@ grep "My Custom Rule" ~/.agent-config/AGENTS.md
 ## Adding a Tool-Specific Rule
 
 ```bash
-# Add a Devin-only rule
-cat > .devin/rules/my-devin-rule.md << 'EOF'
+# Add a Devin-only rule: name the tool in `targets`
+cat > ~/.agent-config/rules/my-devin-rule.md << 'EOF'
+---
+targets: ["devin"]
+---
 # Devin-Specific Rule
 
 This rule only applies to Devin.
 EOF
 
-# Regenerate (build.sh copies .devin/rules/*.md to ~/.devin/rules/)
-./build.sh
+# Regenerate: only ~/.devin/AGENTS.md gets it
+build-agent-config
 ```
 
 ## Using in a Project
@@ -60,5 +63,5 @@ git commit -m "docs: update my-skill"
 git push
 
 # Sync to all tools
-./sync-skills.sh
+sync-agent-skills   # Homebrew: agent-config sync-skills
 ```

@@ -70,8 +70,7 @@ Deploys to `~/.claude/`, `~/.codex/`, `~/.devin/`, `~/.cursor/`, `~/.gemini/`.
 **Add a rule:**
 ```bash
 vim ~/.agent-config/rules/my-rule.md
-cd ~/agent-config && ./build.sh
-git add . && git commit -m "add: my rule" && git push
+build-agent-config          # Homebrew: agent-config build
 ```
 
 **Install via deeplink:**
@@ -98,8 +97,8 @@ cp ~/.agent-config/AGENTS.md ./my-project/AGENTS.md
 ## 🤝 Contributing
 
 1. Add rule → `~/.agent-config/rules/your-rule.md`
-2. Run `./build.sh` to deploy
-3. Commit and push
+2. Run `build-agent-config` (Homebrew: `agent-config build`) to deploy
+3. Personal rules stay in `~/.agent-config`; send tooling changes here as a pull request
 
 ## 📝 License
 

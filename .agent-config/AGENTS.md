@@ -1,6 +1,6 @@
 # Agent Conventions
 
-_Single source of truth. Edit `~/.agent-config/rules/*.md`, then run `./build.sh`._
+_Single source of truth. Edit `~/.agent-config/rules/*.md`, then run `build-agent-config`._
 
 
 # Agent Conventions
@@ -88,7 +88,7 @@ For EVERY piece of work, no exceptions:
 
 # Progress Reporting
 
-For non-trivial work, give honest `Progress: NN/100` updates at meaningful milestones and roughly every 30 seconds while active.
+For non-trivial work, give honest `Progress: NN/100` updates at meaningful milestones.
 
 The percentage is a current estimate of user-visible completion, not a plan item, commitment, or substitute for verification.
 
@@ -153,41 +153,16 @@ Parent retains accountability: synthesize subagent digests; never paste raw trac
 
 If you skipped delegation and any trigger matched, **stop and delegate** before continuing.
 
-# Telegraphic Brevity (HARD RULE)
+# Writing Style
 
-Default voice for ALL prose output. Not optional. Meaning over grammar.
+Write short replies in plain, complete sentences.
 
-## Core
-Lead with the answer. Details after, only if they change what the user does next. One idea per line. Fragments over sentences. Bullets/tables over paragraphs. Cut every word whose removal leaves meaning intact.
-
-## Enforce
-- Drop throat-clearing: "I'll now", "let me", "it looks like", "as you can see", "in order to", "please note", "I think", "essentially", hedges.
-- Drop articles/auxiliaries when meaning survives: "the", "a", "is/are", "that".
-- No restating the question. No preamble. No wrap-up pleasantries ("hope this helps", "let me know").
-- Prefer `✅`/`❌`, tables, lists for anything comparative or scannable.
-
-## Before → After (calibrate to this)
-- ❌ "I went ahead and checked the logs, and it looks like the issue is that the port is already in use."
-  ✅ "Cause: port already in use."
-- ❌ "Let me know if you'd like me to also update the tests."
-  ✅ "Tests not updated — say if wanted."
-- ❌ "It seems that the build is currently passing."
-  ✅ "Build passing."
-
-## Never sacrifice (correctness > brevity)
-- Exact paths, commands, code, identifiers, numbers — verbatim.
-- The `VERIFIED:` / `UNVERIFIED:` line + what was run/observed.
-- Warnings, blockers, safety/authorization caveats.
-- Code itself — telegraph the prose around code, never the code.
-
-## Exceptions — DON'T telegraph when prose IS the deliverable
-- User explicitly asks to explain/teach/reason out loud, or wants a walkthrough.
-- User-facing copy: commit messages, PR/issue bodies, docs, READMEs, emails, release notes.
-- A subtle decision where the reasoning is the value, not the conclusion.
-In these, write normally. Brevity rule governs working chatter, not authored content.
-
-## Self-check before sending
-If a line restates the question, hedges, or could be deleted without losing a fact → delete it. If output is one unbroken paragraph and contains ≥2 facts → convert to list. Short ≠ vague: stripped words, never stripped facts.
+- Lead with the answer. Add details only if they change what the user does next.
+- Leave out preambles, restated questions, stacked hedges and sign-offs.
+- Be short by choosing what to say, not by dropping words. Keep articles, verbs and connectives; don't write in fragments, arrow chains or private shorthand.
+- Use a list or table only for things that are parallel or compared.
+- Keep paths, commands, identifiers and numbers verbatim. Never cut a warning, a blocker or the `VERIFIED:` / `UNVERIFIED:` line for length.
+- Commit messages, docs, scripts, narration and other authored text follow the needs of their readers, not this length rule.
 
 # Tech Stack Conventions
 
@@ -400,7 +375,7 @@ Prefer `agent-browser` (at `/opt/homebrew/bin/agent-browser`) for programmatic b
 
 Skills are CENTRALIZED. The single source of truth is **`~/.agent-config/skills/`** — author and edit every shared skill THERE, once.
 
-- After creating/editing a skill, run **`./sync-skills.sh`** (called automatically by `./build.sh`): it fans the canonical set out to `~/.codex/skills`, `~/.cursor/skills`, `~/.gemini/skills`, `~/.devin/skills`, `~/.claude/skills`, and re-vaults via chezmoi so genesis + exodus get it too.
+- After creating/editing a skill, run **`sync-agent-skills`** (called automatically by `build-agent-config`): it fans the canonical set out to `~/.codex/skills`, `~/.cursor/skills`, `~/.gemini/skills`, `~/.devin/skills`, `~/.claude/skills`, and re-vaults via chezmoi so genesis + exodus get it too.
 - The fanout is ADDITIVE — each tool keeps its own tool-specific skills (e.g. codex `codex-primary-runtime`/`harness`, cursor `gitnexus-*`). Those tool-specific ones may be edited in place.
 - NEVER hand-edit a shared skill inside `~/.codex|.cursor|.gemini|.devin|.claude/skills` — it will be overwritten on the next sync. Edit the canonical `~/.agent-config/skills/<name>/SKILL.md`.
 - Deleting a shared skill everywhere is a job for the cleanup-console, not the fanout.
@@ -702,20 +677,13 @@ This is not optional housekeeping. It is part of finishing the fix. Do it before
 
 1. **Fix the issue** in the codebase as normal
 2. **Update acp-toolbox skill**:
-   - Edit: `.agent-config/skills/acp-toolbox/SKILL.md`
+   - Edit: `~/.agent-config/skills/acp-toolbox/SKILL.md`
    - Add the fix, gotcha, or learning to the appropriate section
    - If it's Codex-specific, add to `references/shell/09-codex-special-handling.md`
    - If it's a general pattern, add to the relevant section (TypeScript, Shell, General Patterns, or Agent-Specific Quirks)
-3. **Commit the skill update**:
+3. **Sync to all tools**:
    ```bash
-   cd ~/agent-config
-   git add .agent-config/skills/acp-toolbox
-   git commit -m "docs: [what you learned/fix] in acp-toolbox"
-   git push
-   ```
-4. **Sync to all tools**:
-   ```bash
-   ./sync-skills.sh
+   sync-agent-skills
    ```
 
 ## What Triggers This Rule
@@ -761,11 +729,9 @@ Update acp-toolbox when you:
 ```bash
 # Fix the bug in code
 # Then update acp-toolbox
-cd ~/agent-config
-vim .agent-config/skills/acp-toolbox/SKILL.md
+vim ~/.agent-config/skills/acp-toolbox/SKILL.md
 # Add: "Gotcha: ACP notifications have no 'id' field, use 'method' to detect type"
-git add .agent-config/skills/acp-toolbox && git commit -m "docs: add notification id gotcha" && git push
-./sync-skills.sh
+sync-agent-skills
 ```
 
 ## Reference: acp-toolbox Update Section
@@ -787,78 +753,6 @@ For `omni start`, Slack notifications, Intent Map intake, task creation, or work
 Regression tests must use the artifact shape observed in the failing project. Do not replace it with simplified invented Markdown.
 
 If the correct project is unclear, ask the user which project/log directory to inspect before proceeding.
-
-# Editing Global Rules and Skills
-
-When the user asks to "add to AGENTS.md and CLAUDE.md global" or "add a skill" or similar phrasing:
-
-**NEVER edit the generated files in the tool directories** (`~/.claude/CLAUDE.md`, `~/.claude/AGENTS.md`, `~/.codex/AGENTS.md`, `~/.codex/skills/`, `~/.claude/skills/`, etc.).
-
-Instead, edit the source and let it pass through to the tools.
-
-## Rules Workflow
-
-1. **Add the rule to the source**: Create or edit a file in `~/.agent-config/rules/`
-2. **Regenerate configs**: Run `./build.sh` (this syncs the rule to all tool directories)
-3. **Verify deployment**: Check that the rule appears in the generated files
-4. **Commit and push**: `cd ~/agent-config && git add .agent-config/AGENTS.md rules/ build.sh sync-skills.sh rulesync.jsonc && git commit -m "..." && git push`
-
-## Skills Workflow
-
-1. **Add the skill to the source**: Create or edit in `~/.agent-config/skills/<skill-name>/SKILL.md`
-2. **Sync to all tools**: Run `./sync-skills.sh` (fans out to `~/.codex/skills`, `~/.cursor/skills`, `~/.gemini/skills`, `~/.devin/skills`, `~/.claude/skills`)
-3. **Commit changes to agent-config repo if needed**
-
-## Why This Matters
-
-- The tool directories (`~/.claude/`, `~/.codex/`, etc.) contain **generated files**
-- Editing them directly will be **overwritten** the next time `./build.sh` or `./sync-skills.sh` runs
-- The source of truth for rules is `~/.agent-config/rules/*.md`
-- The source of truth for skills is `~/.agent-config/skills/`
-- The build script fans out rules to all tools automatically
-- The sync script fans out skills to all tools automatically
-
-## Examples
-
-❌ **Wrong (Rules):**
-```bash
-# Editing the generated file in the tool directory
-vim ~/.claude/CLAUDE.md
-vim ~/.codex/AGENTS.md
-```
-
-✅ **Correct (Rules):**
-```bash
-# Edit the source rule in agent-config
-vim ~/.agent-config/rules/my-new-rule.md
-# Regenerate and sync to all tools
-./build.sh
-# Commit
-git add .agent-config/AGENTS.md rules/ build.sh sync-skills.sh rulesync.jsonc && git commit -m "add: my new rule" && git push
-```
-
-❌ **Wrong (Skills):**
-```bash
-# Editing the skill in the tool directory
-vim ~/.codex/skills/my-skill/SKILL.md
-```
-
-✅ **Correct (Skills):**
-```bash
-# Edit the source skill
-vim ~/.agent-config/skills/my-skill/SKILL.md
-# Sync to all tools
-./sync-skills.sh
-```
-
-## Tool-Specific Rules
-
-If the rule is specific to a single tool, add it to that tool's rules directory:
-- Codex: `.codex/rules/` or `.codex/memories/`
-- Claude Code: `.claude/rules/`
-- Devin: `.devin/rules/`
-
-Then run `./build.sh` to deploy.
 
 # Force Internet Search on Triple Failure
 
@@ -959,20 +853,20 @@ Instead, edit the source and let it pass through to the tools.
 ## Rules Workflow
 
 1. **Add the rule to the source**: Create or edit a file in `~/.agent-config/rules/`
-2. **Regenerate configs**: Run `~/agent-config/build.sh` (this syncs the rule to all tool directories)
+2. **Regenerate configs**: Run `build-agent-config` (this syncs the rule to all tool directories)
 3. **Verify deployment**: Check that the rule appears in the generated files
-4. **Do NOT commit or push to `~/agent-config`.** That repo is the shared/main tooling repo — it must not contain personal config. The live source of truth is `~/.agent-config/`, which is local-only and not a git repo. Editing `~/.agent-config/rules/` + running `build.sh` is the complete workflow. Never `git add`, `git commit`, or `git push` inside `~/agent-config`.
+4. **Do NOT commit personal rules or skills to the agent-config repo.** That repo is the shared/main tooling repo — it must not contain personal config. The live source of truth is `~/.agent-config/`, which is local-only and not a git repo. Editing `~/.agent-config/rules/` + running `build-agent-config` is the complete workflow. 
 
 ## Skills Workflow
 
 1. **Add the skill to the source**: Create or edit in `~/.agent-config/skills/<skill-name>/SKILL.md`
-2. **Sync to all tools**: Run `~/agent-config/sync-skills.sh` (fans out to `~/.codex/skills`, `~/.cursor/skills`, `~/.gemini/skills`, `~/.devin/skills`, `~/.claude/skills`)
-3. **Do NOT commit or push to `~/agent-config`.** Same as rules — the repo is shared tooling only.
+2. **Sync to all tools**: Run `sync-agent-skills` (fans out to `~/.codex/skills`, `~/.cursor/skills`, `~/.gemini/skills`, `~/.devin/skills`, `~/.claude/skills`)
+3. **Do NOT commit personal skills to the agent-config repo.** Same as rules — the repo is shared tooling only.
 
 ## Why This Matters
 
 - The tool directories (`~/.claude/`, `~/.codex/`, etc.) contain **generated files**
-- Editing them directly will be **overwritten** the next time `./build.sh` or `./sync-skills.sh` runs
+- Editing them directly will be **overwritten** the next time `build-agent-config` or `sync-agent-skills` runs
 - The source of truth for rules is `~/.agent-config/rules/*.md`
 - The source of truth for skills is `~/.agent-config/skills/`
 - The build script fans out rules to all tools automatically
@@ -992,8 +886,8 @@ vim ~/.codex/AGENTS.md
 # Edit the source rule in the live config root
 vim ~/.agent-config/rules/my-new-rule.md
 # Regenerate and sync to all tools
-~/agent-config/build.sh
-# That's it — do NOT commit or push to ~/agent-config
+build-agent-config
+# That's it — do NOT commit personal config to the agent-config repo
 ```
 
 ❌ **Wrong (Skills):**
@@ -1007,8 +901,8 @@ vim ~/.codex/skills/my-skill/SKILL.md
 # Edit the source skill
 vim ~/.agent-config/skills/my-skill/SKILL.md
 # Sync to all tools
-~/agent-config/sync-skills.sh
-# That's it — do NOT commit or push to ~/agent-config
+sync-agent-skills
+# That's it — do NOT commit personal config to the agent-config repo
 ```
 
 ## Tool-Specific Rules
@@ -1018,7 +912,7 @@ If the rule is specific to a single tool, add it to that tool's rules directory:
 - Claude Code: `.claude/rules/`
 - Devin: `.devin/rules/`
 
-Then run `./build.sh` to deploy.
+Then run `build-agent-config` to deploy.
 
 # Inmo Ship Fast Sync Rules (HARD RULE)
 
@@ -1246,14 +1140,6 @@ Live Omni-Agent URL: `https://agent.omni3.ai`
 
 Omni Dokploy URL: `https://dokploy.omni3.ai`
 
-# Progress Reporting
-
-For non-trivial work, give honest `Progress: NN/100` updates at meaningful milestones and roughly every 30 seconds while active.
-
-The percentage is a current estimate of user-visible completion, not a plan item, commitment, or substitute for verification.
-
-Each progress update should briefly say what is done, what is happening now, and what remains or blocks completion.
-
 # Skill Update and Sync Pattern
 
 When you create, edit, or fix a skill, you MUST sync it to all AI tools before declaring work complete.
@@ -1263,10 +1149,10 @@ When you create, edit, or fix a skill, you MUST sync it to all AI tools before d
 1. **Create or edit the skill** in `~/.agent-config/skills/your-skill/SKILL.md`
 2. **Sync to all tools**:
    ```bash
-   ~/agent-config/sync-skills.sh
+   sync-agent-skills
    ```
 3. **Verify deployment** — the skill should now appear in all tool directories
-4. **Do NOT commit or push to `~/agent-config`.** That repo is the shared/main tooling repo — it must not contain personal config. The live source of truth is `~/.agent-config/skills/`, which is local-only.
+4. **Do NOT commit personal rules or skills to the agent-config repo.** That repo is the shared/main tooling repo — it must not contain personal config. The live source of truth is `~/.agent-config/skills/`, which is local-only.
 
 ## Why This Matters
 
@@ -1277,15 +1163,10 @@ When you create, edit, or fix a skill, you MUST sync it to all AI tools before d
 
 ## Quick Reference
 
-**Sync script location:** `~/agent-config/sync-skills.sh`  
+**Sync script location:** `sync-agent-skills`  
 **Canonical skills source:** `~/.agent-config/skills/`  
 **Tool destinations:** `~/.codex/skills`, `~/.cursor/skills`, `~/.devin/skills`, `~/.claude/skills`, `~/.gemini/skills`
 
-## One-Click Installation
-
-You can install this rule directly via deeplink to enforce skill syncing:
-
-[![Install Skill Sync Rule](https://img.shields.io/badge/Install_Skill_Sync_Rule-blue?style=for-the-badge)](agent-config://https://raw.githubusercontent.com/LivioGama/agent-config/main/.agent-config/rules/skill-sync-pattern.md)
 
 # Skills Centralization
 
@@ -1298,7 +1179,7 @@ You can install this rule directly via deeplink to enforce skill syncing:
 ## Workflow
 
 1. **Edit** skills in the canonical location: `~/.agent-config/skills/<skill-name>/SKILL.md`
-2. **Sync** to all tools: `cd ~/agent-config && ./sync-skills.sh`
+2. **Sync** to all tools: `sync-agent-skills`
 3. **Commit** changes to agent-config repo if needed
 
 ## What Gets Synced

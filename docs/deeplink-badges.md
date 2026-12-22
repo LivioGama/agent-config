@@ -29,7 +29,3 @@ Add badges to your README for one-click rule/skill installation via `agent-confi
 ## Examples
 
 [![Install Agent Config](../assets/install-badge-small.jpg)](agent-config://https://raw.githubusercontent.com/LivioGama/agent-config/main/.agent-config/AGENTS.md) — All global rules
-
-[![Install Telegraphic Brevity](../assets/install-badge-small.jpg)](agent-config://https://raw.githubusercontent.com/LivioGama/agent-config/main/.agent-config/rules/05-telegraphic-brevity.md) — Telegraphic Brevity rule
-
-[![Install Project Context](../assets/install-badge-small.jpg)](agent-config://https://raw.githubusercontent.com/LivioGama/agent-config/main/.agent-config/skills/project-context/SKILL.md) — Project Context skill

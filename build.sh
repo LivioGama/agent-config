@@ -35,28 +35,20 @@ pathlib.Path(output).write_text(json.dumps(config, indent=2) + "\n")
 PY
 rulesync generate --config "$RULESYNC_CONFIG" --targets '*'
 
-# Generate the concatenated AGENTS.md from all rules.
-CONFIG_ROOT="$CONFIG_ROOT" python3 - <<'PY'
-import glob, os
-parts = ["# Agent Conventions\n\n_Single source of truth. Edit `~/.agent-config/rules/*.md`, then run `build-agent-config`._\n"]
-for f in sorted(glob.glob(os.path.join(os.environ["CONFIG_ROOT"], "rules", "*.md"))):
-    t = open(f).read()
-    if t.startswith("---"): t = t.split("---", 2)[2].lstrip()
-    parts.append(t.rstrip())
-open(os.path.join(os.environ["CONFIG_ROOT"], "AGENTS.md"),"w").write("\n\n".join(parts) + "\n")
-PY
+# Generate the concatenated AGENTS.md from the rules every tool shares.
+RENDER="$PWD/render-agents-md.py"
+python3 "$RENDER" "$CONFIG_ROOT" > "$CONFIG_ROOT/AGENTS.md.tmp" && mv "$CONFIG_ROOT/AGENTS.md.tmp" "$CONFIG_ROOT/AGENTS.md"
 echo "Regenerated AGENTS.md + per-tool configs."
 
 # --- Deploy the full ruleset to the live tool locations ---
 DEFAULT_CONFIG_ROOT="$(cd "$HOME/.agent-config" 2>/dev/null && pwd || printf '%s' "$HOME/.agent-config")"
 if [ "$CONFIG_ROOT" = "$DEFAULT_CONFIG_ROOT" ]; then
-mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.devin" "$HOME/.cursor" "$HOME/.gemini"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.claude/CLAUDE.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.claude/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.codex/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.devin/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.cursor/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.gemini/AGENTS.md"
+# Each tool gets the shared rules plus the ones whose `targets` name it.
+for tool in claude codex devin cursor gemini; do
+  mkdir -p "$HOME/.$tool"
+  python3 "$RENDER" "$CONFIG_ROOT" "$tool" > "$HOME/.$tool/AGENTS.md"
+done
+cp "$HOME/.claude/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 echo "Deployed ruleset → ~/.claude/CLAUDE.md, ~/.claude/AGENTS.md, ~/.codex/AGENTS.md, ~/.devin/AGENTS.md, ~/.cursor/AGENTS.md, and ~/.gemini/AGENTS.md."
 
 # Devin reads generated modular rule files.
