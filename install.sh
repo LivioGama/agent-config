@@ -9,6 +9,14 @@ set -e
 echo "🚀 Installing Agent Config..."
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+# `curl … | bash` has no checkout beside the script: fetch one, then run the installer from it.
+if [ ! -f "$REPO_DIR/sync-mcp-servers.sh" ] || [ ! -d "$REPO_DIR/AgentConfigHandler" ]; then
+  CHECKOUT="$(mktemp -d)"
+  git clone --quiet --depth 1 https://github.com/LivioGama/agent-config.git "$CHECKOUT/agent-config"
+  exec bash "$CHECKOUT/agent-config/install.sh"
+fi
+
 CONFIG_ROOT="$HOME/.agent-config"
 LOCAL_BIN="$HOME/.local/bin"
 
@@ -32,6 +40,9 @@ fi
 
 # 2. Install standalone scripts to ~/.local/bin/
 mkdir -p "$LOCAL_BIN"
+export PATH="$LOCAL_BIN:$PATH"   # the commands below call each other by name
+cp "$REPO_DIR/render-agents-md.py" "$LOCAL_BIN/render-agents-md"
+chmod +x "$LOCAL_BIN/render-agents-md"
 
 cat > "$LOCAL_BIN/build-agent-config" <<'SCRIPT'
 #!/usr/bin/env bash
@@ -49,7 +60,7 @@ mkdir -p "$CONFIG_ROOT/skills"
 
 CONFIG_ROOT="$(cd "$CONFIG_ROOT" && pwd)"
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.bun/bin:$PATH"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.bun/bin:$PATH"
 if ! command -v rulesync >/dev/null 2>&1; then
   echo "Error: rulesync not found in PATH" >&2
   exit 1
@@ -67,24 +78,16 @@ pathlib.Path(output).write_text(json.dumps(config, indent=2) + "\n")
 PY
 rulesync generate --config "$RULESYNC_CONFIG" --targets '*'
 
-CONFIG_ROOT="$CONFIG_ROOT" python3 - <<'PY'
-import glob, os
-parts = ["# Agent Conventions\n\n_Single source of truth. Edit `~/.agent-config/rules/*.md`, then run `build-agent-config`._\n"]
-for f in sorted(glob.glob(os.path.join(os.environ["CONFIG_ROOT"], "rules", "*.md"))):
-    t = open(f).read()
-    if t.startswith("---"): t = t.split("---", 2)[2].lstrip()
-    parts.append(t.rstrip())
-open(os.path.join(os.environ["CONFIG_ROOT"], "AGENTS.md"),"w").write("\n\n".join(parts) + "\n")
-PY
+RENDER="$HOME/.local/bin/render-agents-md"
+python3 "$RENDER" "$CONFIG_ROOT" > "$CONFIG_ROOT/AGENTS.md.tmp" && mv "$CONFIG_ROOT/AGENTS.md.tmp" "$CONFIG_ROOT/AGENTS.md"
 echo "Regenerated AGENTS.md + per-tool configs."
 
-mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.devin" "$HOME/.cursor" "$HOME/.gemini"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.claude/CLAUDE.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.claude/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.codex/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.devin/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.cursor/AGENTS.md"
-cp "$CONFIG_ROOT/AGENTS.md" "$HOME/.gemini/AGENTS.md"
+# Each tool gets the shared rules plus the ones whose `targets` name it.
+for tool in claude codex devin cursor gemini; do
+  mkdir -p "$HOME/.$tool"
+  python3 "$RENDER" "$CONFIG_ROOT" "$tool" > "$HOME/.$tool/AGENTS.md"
+done
+cp "$HOME/.claude/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 echo "Deployed ruleset → ~/.claude/CLAUDE.md, ~/.claude/AGENTS.md, ~/.codex/AGENTS.md, ~/.devin/AGENTS.md, ~/.cursor/AGENTS.md, and ~/.gemini/AGENTS.md."
 
 if [ -d "$CONFIG_ROOT/.devin/rules" ] && [ -n "$(ls -A "$CONFIG_ROOT/.devin/rules"/*.md 2>/dev/null || true)" ]; then
